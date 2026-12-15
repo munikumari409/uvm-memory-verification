@@ -167,3 +167,21 @@ B.Tech – Electronics and Communication Engineering
 Interested in Design Verification and Functional Verification Engineering.
 
 GitHub: https://github.com/munikumari409
+
+## 11. Project Documentation
+
+### 11.1 UVM Testbench Architecture
+
+![UVM Testbench Architecture](docs/tb.png)
+
+### 11.2 Simulation Waveform
+
+![Memory Verification Waveform](docs/mem_waveform.png)
+
+### 11.3 QuestaSim Transcript
+
+![Memory Verification Transcript](docs/mem_transcript.png)
+
+### 11.4 Functional Coverage Report
+
+![Functional Coverage Report](docs/mem_coverage_report.png)
