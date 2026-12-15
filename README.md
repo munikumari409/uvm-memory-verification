@@ -1,18 +1,18 @@
-# UVM-Based Memory Verification using SystemVerilog
+# Asynchronous FIFO Verification Using SystemVerilog and UVM
 
 ## 1. Project Overview
 
-This project focuses on the functional verification of a synchronous memory module using SystemVerilog and Universal Verification Methodology (UVM).
+This project focuses on the functional verification of an Asynchronous FIFO (First-In, First-Out) using SystemVerilog and Universal Verification Methodology (UVM).
 
-A reusable UVM-based testbench is developed to verify memory read and write operations, data integrity, address handling, and reset functionality.
+A reusable UVM-based testbench is developed to verify FIFO read and write operations, data integrity, full and empty conditions, overflow and underflow handling, and simultaneous read/write operations.
 
-The verification environment follows a modular architecture consisting of sequences, sequencer, driver, monitor, agent, scoreboard, coverage collector, and environment.
+The verification environment follows a modular architecture consisting of write and read agents, sequences, sequencers, drivers, monitor, scoreboard, functional coverage collector, and environment.
 
-A reference memory model is implemented in the scoreboard to compare expected read data with actual DUT output.
+A scoreboard is implemented to maintain the expected FIFO data and compare it with the actual DUT read data to identify mismatches.
 
 ## 2. Tools and Technologies
 
-- Verilog
+- Verilog HDL
 - SystemVerilog
 - UVM 1.2
 - QuestaSim 10.7c
@@ -24,164 +24,159 @@ A reference memory model is implemented in the scoreboard to compare expected re
 
 | Parameter | Specification |
 |---|---|
-| Data Width | 32 bits |
-| Memory Depth | 16 locations |
-| Address Width | 4 bits |
-| Clock | Positive-edge triggered |
-| Reset | Synchronous, Active High |
-| Write Operation | wr_rd_i = 1 |
-| Read Operation | wr_rd_i = 0 |
-| Request Signal | valid_i |
-| Response Signal | ready_o |
+| FIFO Type | Asynchronous FIFO |
+| Data Width | 8 bits |
+| FIFO Depth | 16 locations |
+| Write Clock | Independent write clock |
+| Read Clock | Independent read clock |
+| Write Operation | Controlled by wr_en |
+| Read Operation | Controlled by rd_en |
+| Full Flag | Indicates FIFO full condition |
+| Empty Flag | Indicates FIFO empty condition |
+| Overflow Flag | Indicates write attempt when FIFO is full |
+| Underflow Flag | Indicates read attempt when FIFO is empty |
+| Reset | Active-high reset |
 
 ## 4. Interface Signals
 
 | Signal | Description |
 |---|---|
-| clk_i | Clock input |
-| rst_i | Active-high reset |
-| wr_rd_i | Read/Write control |
-| valid_i | Request valid signal |
-| addr_i | Memory address |
-| wdata_i | Write data |
-| rdata_o | Read data |
-| ready_o | Response signal from DUT |
+| wr_clk | Write clock |
+| rd_clk | Read clock |
+| rst | Active-high reset |
+| wr_en | Write enable |
+| rd_en | Read enable |
+| wdata | FIFO write data |
+| rdata | FIFO read data |
+| full | FIFO full status |
+| empty | FIFO empty status |
+| overflow | Overflow indication |
+| underflow | Underflow indication |
 
 ## 5. UVM Testbench Architecture
 
-The verification environment follows a layered UVM architecture.
+The verification environment follows a modular UVM architecture with separate write and read agents.
 
 ### UVM Components
 
-**1. Transaction Class (mem_tx)**
-- Defines memory transaction properties.
-- Contains address, write data, read data, and read/write control.
-- Supports randomized transaction generation.
+1. **Transaction Class (fifo_tx)**
+   - Defines FIFO transaction properties.
+   - Contains write data, read data, write enable, and read enable.
+   - Supports randomized transaction generation and configurable delays.
 
-**2. Sequence (seq_lib)**
-- Generates memory read and write transactions.
-- Supports single and multiple memory operations.
-- Generates unique addresses for full-memory verification.
+2. **Sequence (seq_lib)**
+   - Generates FIFO read and write transactions.
+   - Supports normal and delayed read/write operations.
+   - Generates different transaction scenarios.
 
-**3. Sequencer (mem_sqr)**
-- Transfers sequence items from sequences to the driver.
+3. **Sequencers (wr_sqr and rd_sqr)**
+   - Control transaction flow from sequences to their respective drivers.
 
-**4. Driver (mem_dvr)**
-- Receives transactions from the sequencer.
-- Drives memory interface signals.
-- Waits for DUT ready response.
+4. **Drivers (wr_dvr and rd_dvr)**
+   - Receive transactions from sequencers.
+   - Drive write and read operations onto the FIFO interface.
+   - Apply transactions according to the respective clock domains.
 
-**5. Monitor (mem_mon)**
-- Observes DUT interface signals.
-- Collects completed transactions.
-- Sends transactions to scoreboard and coverage collector.
+5. **Monitor (fifo_mon)**
+   - Observes FIFO read and write interface signals.
+   - Collects transaction information.
+   - Sends monitored transactions to the scoreboard and coverage collector.
 
-**6. Agent (mem_agent)**
-- Instantiates driver, sequencer, monitor, and coverage collector.
+6. **Agents (wr_agent and rd_agent)**
+   - Write agent handles write-side transactions.
+   - Read agent handles read-side transactions.
+   - Each agent contains a sequencer and driver.
 
-**7. Scoreboard (mem_sbd)**
-- Maintains a reference memory model.
-- Compares actual read data with expected data.
-- Reports mismatches.
+7. **Scoreboard (fifo_sbd)**
+   - Maintains an expected data queue.
+   - Compares expected data with actual FIFO read data.
+   - Reports data mismatches.
 
-**8. Coverage Collector (mem_cov)**
-- Collects functional coverage of memory transactions.
+8. **Coverage Collector (fifo_cov)**
+   - Collects functional coverage for FIFO read and write operations.
+   - Tracks important transaction scenarios.
 
-**9. Environment (mem_env)**
-- Instantiates and connects the agent and scoreboard.
+9. **Environment (fifo_env)**
+   - Instantiates and connects write agent, read agent, monitor, scoreboard, and coverage collector.
 
-**10. Test (test_lib)**
-- Configures the verification environment.
-- Starts the required sequences.
+10. **Test (test_lib)**
+    - Configures the verification environment.
+    - Executes different FIFO verification sequences.
 
-**11. Assertions (mem_assertions)**
-- Checks reset behavior.
-- Checks ready response behavior.
-- Checks address and write-data stability.
-- Detects unknown address and write-data values.
+11. **Assertions (fifo_assertions)**
+    - Checks FIFO overflow and underflow behavior.
+    - Checks full and empty flag conditions.
+    - Provides assertion-based checks for important FIFO conditions.
 
 ## 6. Verification Scenarios
 
-| Test | Description |
+| Test Scenario | Description |
 |---|---|
-| Single Write | Write data into one memory location |
-| Single Read | Read data from one memory location |
-| Write and Read | Write data and verify the corresponding read |
-| Multiple Write and Read | Verify multiple memory locations |
-| Full Memory Write and Read | Write and read all 16 memory locations |
-| Reset Check | Verify reset behavior |
+| Write Operation | Writes data into the FIFO |
+| Read Operation | Reads data from the FIFO |
+| Write and Read | Verifies written data through read operations |
+| FIFO Full | Checks FIFO full condition |
+| FIFO Empty | Checks FIFO empty condition |
+| Overflow | Attempts a write when FIFO is full |
+| Underflow | Attempts a read when FIFO is empty |
+| Delayed Write and Read | Verifies transactions with configurable delays |
+| Simultaneous Read/Write | Exercises read and write activity in overlapping clock cycles |
+| Data Integrity | Compares expected and actual read data using the scoreboard |
 
-## 7. Full Memory Verification
+## 7. Scoreboard-Based Data Checking
 
-The full memory write/read sequence performs the following operations:
+The scoreboard uses a reference queue to verify FIFO data integrity.
 
-1. Generates 16 unique memory addresses.
-2. Writes randomized 32-bit data into all 16 locations.
-3. Reads data from all 16 locations.
-4. Sends monitored transactions to the scoreboard.
-5. Compares actual read data against the reference memory model.
-6. Reports any data mismatches.
+Verification flow:
+
+1. Monitor observes a valid write transaction.
+2. Write data is stored in the expected data queue.
+3. Monitor observes a valid read transaction.
+4. Scoreboard retrieves the expected data from the queue.
+5. Expected data is compared with actual FIFO read data.
+6. Any mismatch is reported as a verification error.
 
 ## 8. Simulation Results
 
-**Simulator:** QuestaSim 10.7c
+Simulator: QuestaSim 10.7c
 
-**Test Name:** mem_full_wr_rd_test
+The following test scenarios are included in the UVM testbench:
 
-| Metric | Simulation Result |
-|---|---:|
-| Write Transactions | 16 |
-| Read Transactions | 16 |
-| Total Transactions | 32 |
-| UVM Errors | 0 |
-| UVM Warnings | 0 |
-| UVM Fatal Errors | 0 |
+- fifo_wr_rd_test
+- fifo_underflow_test
+- fifo_overflow_test
+- fifo_wr_rd_dly_test
 
-### Result
+Simulation results should be updated with the actual test execution logs.
 
-The full memory write and read test completed successfully at the UVM level.
-
-All 16 memory locations were written and subsequently read. The simulation log showed matching read data for the written addresses.
-
-Note: SystemVerilog assertion results must be checked separately from the UVM report summary.
+| Metric | Result |
+|---|---|
+| Simulator | QuestaSim 10.7c |
+| Test Scenarios | 4 |
+| UVM Errors | Update after simulation |
+| UVM Warnings | Update after simulation |
+| Assertion Results | Update after assertion-enabled simulation |
 
 ## 9. Skills Demonstrated
 
 - Verilog RTL understanding
 - SystemVerilog programming
 - UVM testbench development
-- Constrained-random verification
+- Asynchronous FIFO verification
 - Sequence and sequencer implementation
-- Driver and monitor development
-- Scoreboard and reference model
+- Write and read agent development
+- Driver and monitor implementation
+- Scoreboard and data integrity checking
 - Functional coverage
 - SystemVerilog Assertions
-- Simulation and debugging using QuestaSim
+- Simulation and waveform debugging using QuestaSim
 
 ## 10. Author
 
-**Gonumakula Muni Kumari**
+Gonumakula Muni Kumari
 
 B.Tech – Electronics and Communication Engineering
 
 Interested in Design Verification and Functional Verification Engineering.
 
 GitHub: https://github.com/munikumari409
-
-## 11. Project Documentation
-
-### 11.1 UVM Testbench Architecture
-
-![UVM Testbench Architecture](docs/tb.png)
-
-### 11.2 Simulation Waveform
-
-![Memory Verification Waveform](docs/mem_waveform.png)
-
-### 11.3 QuestaSim Transcript
-
-![Memory Verification Transcript](docs/mem_transcript.png)
-
-### 11.4 Functional Coverage Report
-
-![Functional Coverage Report](docs/mem_coverage_report.png)
