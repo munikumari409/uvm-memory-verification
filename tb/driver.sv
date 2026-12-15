@@ -27,22 +27,40 @@ class mem_drv extends uvm_driver#(mem_tx);
    endtask
 
    task drive_tx(mem_tx tx);
-      @(vif.drv_cb);
-	     vif.drv_cb.wr_rd_i<=tx.wr_rd;
-         vif.drv_cb.addr_i<=tx.addr;
-		 if(tx.wr_rd==1)
-		     vif.drv_cb.wdata_i<=tx.wdata;
-		 vif.drv_cb.valid_i<=1;
-		 wait(vif.drv_cb.ready_o==1);
-		 if(tx.wr_rd==0)
-		    tx.rdata=vif.drv_cb.rdata_o;
-			`uvm_info("drv drive tx",
-			          $sformatf("CMD=%s ADDR=%h DATA=%h",tx.wr_rd ? "WR":"RD",tx.addr,tx.wr_rd ? tx.wdata : tx.rdata),UVM_NONE)
-		vif.drv_cb.wr_rd_i<=0;
-		vif.drv_cb.addr_i<=0;
-	    vif.drv_cb.wdata_i<=0;
-		vif.drv_cb.valid_i<=0;
-   endtask
+
+    // Wait for a clocking event before driving
+    @(vif.drv_cb);
+
+    vif.drv_cb.wr_rd_i <= tx.wr_rd;
+    vif.drv_cb.addr_i  <= tx.addr;
+    vif.drv_cb.valid_i <= 1;
+
+    if (tx.wr_rd == 1)
+        vif.drv_cb.wdata_i <= tx.wdata;
+
+    // Wait until DUT asserts ready
+    do begin
+        @(vif.drv_cb);
+    end while (vif.drv_cb.ready_o !== 1'b1);
+
+    // Capture read data
+    if (tx.wr_rd == 0)
+        tx.rdata = vif.drv_cb.rdata_o;
+
+    `uvm_info("DRV",
+        $sformatf("CMD=%s ADDR=%h DATA=%h",
+        tx.wr_rd ? "WR" : "RD",
+        tx.addr,
+        tx.wr_rd ? tx.wdata : tx.rdata),
+        UVM_NONE)
+
+    // Deassert request after handshake
+    vif.drv_cb.valid_i <= 0;
+    vif.drv_cb.wr_rd_i <= 0;
+    vif.drv_cb.addr_i  <= 0;
+    vif.drv_cb.wdata_i <= 0;
+
+endtask
 endclass
 
 
