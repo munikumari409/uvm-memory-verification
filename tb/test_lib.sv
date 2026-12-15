@@ -50,6 +50,83 @@ class mem_one_wr_one_rd_test extends mem_base_test;
 
 endclass
 
+class mem_5wr_5rd_test extends mem_base_test;
+
+    `uvm_component_utils(mem_5wr_5rd_test)
+
+    function new(string name="", uvm_component parent);
+        super.new(name, parent);
+    endfunction
+
+    int write_count;
+    int read_count;
+    int match_count;
+    int miss_match_count;
+    int test_sts;
+
+    task run_phase(uvm_phase phase);
+
+        mem_5wr_5rd_seq seq_h;
+
+        seq_h = mem_5wr_5rd_seq::type_id::create("seq_h");
+
+        phase.raise_objection(this);
+
+        seq_h.start(mem_env_h.mem_agent_h.mem_sqr_h);
+
+        phase.phase_done.set_drain_time(this, 200);
+
+        phase.drop_objection(this);
+
+    endtask
+
+    function void extract_phase(uvm_phase phase);
+
+        super.extract_phase(phase);
+
+        write_count = mem_env_h.mem_sbd_h.write_count;
+        read_count = mem_env_h.mem_sbd_h.read_count;
+        match_count = mem_env_h.mem_sbd_h.match_count;
+        miss_match_count = mem_env_h.mem_sbd_h.miss_match_count;
+
+    endfunction
+
+    function void check_phase(uvm_phase phase);
+
+        super.check_phase(phase);
+
+        if ((write_count == 5) &&
+            (read_count == 5) &&
+            (match_count == 5) &&
+            (miss_match_count == 0)) begin
+
+            test_sts = 1;
+
+        end
+        else begin
+
+            test_sts = 0;
+
+            `uvm_error("MEM_TEST",
+                $sformatf("Write=%0d Read=%0d Match=%0d Mismatch=%0d",
+                write_count, read_count,
+                match_count, miss_match_count))
+
+        end
+
+    endfunction
+
+    function void report_phase(uvm_phase phase);
+
+        if (test_sts == 1)
+            `uvm_info("MEM_TEST", "5WR_5RD TEST PASSED", UVM_NONE)
+        else
+            `uvm_error("MEM_TEST", "5WR_5RD TEST FAILED")
+
+    endfunction
+
+endclass
+
 class mem_full_wr_rd_test extends mem_base_test;
    //1.factory registration
    `uvm_component_utils(mem_full_wr_rd_test)
